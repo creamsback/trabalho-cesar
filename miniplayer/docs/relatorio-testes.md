@@ -203,7 +203,7 @@ Verificação por mutação (cada mutação aplicada em uma cópia de `persisten
 
 
 ## M11 — Integração e testes finais
-Ambiente: Ubuntu 24.04, gcc 13.3.0, `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude`. Commit: ______ (preencher depois do commit).
+Ambiente: Ubuntu 24.04, gcc 13.3.0, `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude`. Commit: fcd04b1 (preencher depois do commit).
 
 | Caso/comando | Esperado | Obtido | Status | Evidência |
 |---|---|---|---|---|
