@@ -200,3 +200,72 @@ Verificação por mutação (cada mutação aplicada em uma cópia de `persisten
 | não destruir a lista parcial | `test_m10` e teste próprio |
 | abrir o arquivo sem validar os registros antes | T71 |
 | deixar de rejeitar NUL | só T75 (o teste do kit passa) |
+
+
+## M11 — Integração e testes finais
+Ambiente: Ubuntu 24.04, gcc 13.3.0, `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude`. Commit: ______ (preencher depois do commit).
+
+| Caso/comando | Esperado | Obtido | Status | Evidência |
+|---|---|---|---|---|
+| `make` | compila a aplicação ligando todos os módulos | compilou sem avisos | ok | `build/miniplayer` |
+| `make test` | aprovação | `test_musica`, `test_lse`, `test_pilha`, `test_fila`: OK | ok | saída do make |
+| `make test_missoes` | aprovação M02–M11 | todas aprovadas | ok | "M11: integracao aprovada" |
+| `make test_m11` | aprovação | "M11: integracao aprovada" | ok | saída do make |
+| `make test_m11_san` | sem diagnósticos | sem erros nem vazamentos | ok | ASan + UBSan + LeakSanitizer |
+| `make test_missoes` com ASan/UBSan | sem diagnósticos | M02–M11 sem erros | ok | `CFLAGS="-fsanitize=address,undefined"` |
+| duas execuções | biblioteca recuperada | 2 músicas salvas na 1ª execução aparecem na listagem da 2ª | ok | T88 |
+| arquivo inválido | sessão preservada | atual, fila e histórico intactos | ok | T85 |
+| teste próprio | definir | `make test_m11_proprio` → "test_m11_proprio: OK" | ok | T79–T90 |
+
+| ID | Missão | Função/contrato | Entrada/cenário | Resultado esperado | Resultado obtido | Status |
+|---|---|---|---|---|---|---|
+| T79 | M11 | integração por API (`test_m11.c`) | A, B, C: reproduzir A; enfileirar B, C; próximo; anterior; avançar; ...; salvar, destruir, carregar, criar player vazio | cenário do enunciado, campos e ordem conferidos | idêntico | ok |
+| T80 | M11 | **próprio**: estruturas vazias | listar, atual, próxima, próximo, anterior, avançar com tudo vazio | mensagens de vazio; nada falha | idêntico | ok |
+| T81 | M11 | **próprio**: entradas inválidas | opção 99, texto, número fora do int, linha vazia, posição inexistente | "Opção inválida" / "Posição inexistente"; volta ao menu | idêntico | ok |
+| T82 | M11 | **próprio**: fim da entrada | entrada acaba sem a opção 0 | sai normalmente e salva (arquivo vazio válido) | idêntico | ok |
+| T83 | M11 | **próprio**: cadastro | ID repetido, `;` no título, duração negativa, título vazio, ID inválido; ID negativo e duração 0 | só os dois últimos são aceitos | idêntico | ok |
+| T84 | M11 | **próprio**: cenário do enunciado pelo menu | tocar A; enfileirar B, C; próximo; anterior; próxima; avançar; anterior; próximo; avançar | mesmo resultado do T79; último avançar falha; fila vazia | idêntico | ok |
+| T85 | M11 | **próprio**: carga inválida preserva a sessão | tocando, histórico e fila preenchidos; carregar arquivo com linha quebrada e arquivo inexistente | "A sessão atual foi mantida"; atual, fila e histórico intactos | idêntico | ok |
+| T86 | M11 | **próprio**: carga válida reinicia o player | carregar com música tocando e fila cheia | atual, fila e histórico vazios | idêntico | ok |
+| T87 | M11 | **próprio**: IDs duplicados vindos do arquivo | arquivo com dois registros de ID 5 | busca avisa "há 2 músicas"; posição 2 distingue | idêntico | ok |
+| T88 | M11 | **próprio**: duas execuções | 1ª: cadastrar 2 músicas e sair; 2ª: listar | as 2 músicas, na ordem | idêntico | ok |
+| T89 | M11 | **próprio**: arquivo inválido ao iniciar | arquivo existente e inválido; cadastrar e sair | "NÃO será sobrescrito"; conteúdo original intacto; salvar em outro nome funciona | idêntico | ok |
+| T90 | M11 | **próprio**: erro ao salvar na saída | arquivo da sessão em diretório inexistente | retorno 1 e mensagem de erro; encerra normalmente | idêntico | ok |
+| T91 | M11 | **próprio**: argumentos inválidos | `NULL` em entrada, saída e caminho; caminho vazio | retorno 1 | idêntico | ok |
+
+Cenário manual com o programa real (`./build/miniplayer biblioteca.txt`), em duas execuções: na primeira, cadastrar *Aquarela* e *Asa Branca* e sair (0); o arquivo ficou com `1;Aquarela;Toquinho;240` e `2;Asa Branca;Luiz Gonzaga;180`. Na segunda, o programa informou "2 música(s) carregada(s)", listou as duas, tocou a de posição 2, enfileirou a 1 e consumiu a fila. Também rodou com AddressSanitizer sem erros.
+
+Comandos: `make test`, `make test_missoes`, `make test_m11`, `make test_m11_san`, `make test_m11_proprio`.
+Memória: `test_m11_proprio` e `test_m11_san` com `-fsanitize=address,undefined` e LeakSanitizer ativo; as missões M02–M11 também foram recompiladas com os sanitizadores. Sem erros nem vazamentos. Asserts ativos (sem `NDEBUG`). Os sanitizadores não provam ausência de todos os defeitos.
+
+Verificação por mutação (cada alteração aplicada em uma cópia de `miniplayer.c`):
+| Mutação | Detectada por |
+|---|---|
+| não bloquear a sobrescrita do arquivo inválido ao iniciar | T89 |
+| aceitar ID duplicado no cadastro | T83 |
+| carregar reaproveitando o player antigo | T85/T86 |
+| remover o aviso de ID duplicado na busca | T87 |
+| não propagar o erro de gravação ao sair | T90 |
+| descartar o player antes de validar a carga | T85 |
+
+### Defeitos e correções
+- O alvo `build/miniplayer` do Makefile não ligava os módulos necessários: corrigido (`APP_SRC`).
+- Ao tratar `/dev/full` como arquivo da sessão, a aplicação o via como inválido: o teste de erro de gravação passou a usar um diretório inexistente.
+- Não foram encontrados defeitos nos módulos M01–M10 durante a integração; nenhum teste anterior foi alterado.
+
+### Limitações e pendências
+- `make test_proprios` **falha**: faltam no repositório `tests/test_pilha_intercalacao.c`, `tests/test_player_proprio.c`, `tests/test_player_falhas.c` e `tests/test_lse_fim.c`. Os resultados T29–T31, T35–T43, T50–T51 e T61–T66 não puderam ser reexecutados nesta missão.
+- Os testes da M10 e da M11 foram executados em Linux (nuvem); o teste de falha de alocação da M10 e o de erro de gravação usam recursos do Linux (`--wrap=malloc`, `fmemopen`, `/dev/full`).
+- Sem exclusão de músicas. O menu não testa falha de alocação (o `player` já tem testes próprios para isso).
+- Contexto estático nos percursos: não reentrante.
+- `tests/test_miniplayer.c` (kit) continua sendo um aviso, fora do Makefile.
+
+### Roteiro de demonstração M12
+1. `make` e `./build/miniplayer biblioteca.txt` (arquivo ainda inexistente: sessão vazia).
+2. Opção 1: cadastrar A, B, C; opção 2: listar (posições 1 a 3).
+3. Opção 4 (posição 1) para tocar A; opção 6 (posições 2 e 3) para enfileirar B e C; opção 7 mostra B.
+4. Opção 8 (B), 9 (A), 7 (continua C), 10 (B), 9 (A), 8 (C), 10 (falha), 8 (fila vazia).
+5. Opção 0: salva e encerra. Mostrar `cat biblioteca.txt`.
+6. Rodar de novo: "3 música(s) carregada(s)"; opção 2 lista na mesma ordem; opção 5 mostra "nenhuma" (player vazio).
+7. Criar um arquivo inválido (`echo "lixo" > ruim.txt`), opção 12 com `ruim.txt`: "A sessão atual foi mantida"; conferir com a opção 5.
+8. Mostrar `make test_missoes` e `make test_m11_san`.

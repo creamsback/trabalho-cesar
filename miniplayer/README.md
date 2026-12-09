@@ -2,18 +2,20 @@
 Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
 
 ## Estado atual
-Concluídas: **M01** (música), **M02–M05** (LSE completa, incluindo inserção ordenada), **M06** (pilha por composição sobre a LSE), **M07** (`player`: histórico e navegação com duas pilhas), **M08** (fila por composição e ponteiro `fim` na LSE: enfileirar em O(1)), **M09** (fila de reprodução integrada ao `player`) e **M10** (persistência da biblioteca em arquivo texto).
-Pendente: integração e testes finais (M11).
+Concluídas: **M01** (música), **M02–M05** (LSE completa, incluindo inserção ordenada), **M06** (pilha por composição sobre a LSE), **M07** (`player`: histórico e navegação com duas pilhas), **M08** (fila por composição e ponteiro `fim` na LSE: enfileirar em O(1)), **M09** (fila de reprodução integrada ao `player`) **M10** (persistência da biblioteca em arquivo texto) e **M11** (aplicação com menu integrando biblioteca, player e persistência).
+Pendente: apresentação (M12).
 
-## Compilação
-`make` e `./build/miniplayer`.
+## Compilação e execução
+`make` e `./build/miniplayer [arquivo]` (padrão: `biblioteca.txt`). Menu textual: cadastrar, listar, buscar por ID, selecionar, atual, enfileirar, próxima, próximo, anterior, avançar, salvar e carregar. Ao iniciar, o arquivo é carregado se existir e é salvo ao sair. Músicas são escolhidas pela **posição** da listagem (IDs duplicados vindos do arquivo ficam distinguíveis). Não há exclusão de músicas.
 
 ## Testes
 ```bash
 make build/test_musica && ./build/test_musica
-make test_m02 test_m03 test_m04 test_m05 test_m06 test_m07 test_m08 test_m09 test_m10
-make test_missoes      # todas as missões (M02–M10)
-make test_proprios     # testes próprios M06–M10 (ASan/UBSan; inclui falha de malloc, invariantes do fim e persistência)
+make test_m02 test_m03 test_m04 test_m05 test_m06 test_m07 test_m08 test_m09 test_m10 test_m11
+make test_missoes      # todas as missões (M02–M11)
+make test_m11_san      # teste de integração M11 com ASan/UBSan
+make test_m11_proprio  # teste próprio M11: dirige o menu com comandos simulados (ASan/UBSan)
+make test_proprios     # testes próprios M06–M09 (ASan/UBSan). ATENÇÃO: faltam arquivos em tests/ no repositório; o alvo falha até serem recuperados
 make test              # testes do kit (musica, lse, pilha, fila)
 ```
 
@@ -44,6 +46,11 @@ Demonstração (duas execuções):
 - `biblioteca_carregar` devolve uma **nova** lista dona das músicas (liberar com `lse_destruir(lista, musica_destruir)`) ou `NULL` em qualquer erro, sem deixar lista parcial.
 - Trocar de biblioteca: carregar a nova e criar o player novo **antes** de descartar os antigos; se algo falhar, a sessão antiga é mantida. Ao sair: salvar e depois destruir o player **antes** da biblioteca.
 - Exclusão de músicas ainda não é suportada: uma música referenciada por fila, histórico ou avanço não pode ser liberada enquanto o player existir (pendente).
+
+## Aplicação (M11)
+- `miniplayer_executar` é o único ponto de entrada; a sessão guarda biblioteca (dona das músicas) e player (só referências).
+- Carregar prepara a nova biblioteca e o novo player antes de descartar os antigos; em falha a sessão é mantida. Arquivo inválido ao iniciar não é sobrescrito.
+- Ao sair: salvar, destruir o player e depois a biblioteca.
 
 ## Como documentar
 Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` e `docs/relatorio-testes.md` a cada missão. Ver `GUIA_ESTUDANTE.md`.

@@ -6,8 +6,9 @@ APP = $(BUILD)/miniplayer
 all: $(APP)
 $(BUILD):
 	mkdir -p $(BUILD)
-$(APP): src/main.c src/miniplayer.c include/miniplayer.h | $(BUILD)
-	$(CC) $(CFLAGS) src/main.c src/miniplayer.c -o $@
+APP_SRC = src/main.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c
+$(APP): $(APP_SRC) $(wildcard include/*.h) | $(BUILD)
+	$(CC) $(CFLAGS) $(APP_SRC) -o $@
 $(BUILD)/test_musica: tests/test_musica.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_lse: tests/test_lse.c src/lse.c | $(BUILD)
@@ -34,6 +35,13 @@ test_proprios: $(BUILD)/test_pilha_intercalacao $(BUILD)/test_player_proprio $(B
 	@set -e; for t in $^; do echo "== $$t =="; ./$$t; done
 clean:
 	rm -rf $(BUILD)
+
+# M11: teste próprio da aplicação (menu), com ASan/UBSan
+$(BUILD)/test_m11_proprio: tests/test_m11_proprio.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c | $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $^ -o $@
+test_m11_proprio: $(BUILD)/test_m11_proprio
+	./$<
+.PHONY: test_m11_proprio
 
 -include $(wildcard missoes/M*/Makefile.incremental)
 

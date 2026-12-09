@@ -181,3 +181,20 @@ Tipo opaco: `struct player { t_musica *atual; t_pilha *historico; t_pilha *avanc
 - **Invariantes:** a carga é tudo ou nada (nunca devolve lista parcial); a biblioteca em uso não é alterada durante a leitura.
 - **Limitações:** erro de E/S pode deixar o arquivo parcial; salvar usa um contexto estático (não reentrante, não thread-safe).
 - **Testes:** `missoes/M10/test_m10.c` e `tests/test_persistencia_proprio.c`.
+
+
+---
+## M11 — Aplicação (`miniplayer.h` / `miniplayer.c`)
+Nenhum contrato de M01–M10 mudou. Foi acrescentada uma função pública (a existente `miniplayer_exibir_apresentacao` foi mantida):
+
+| Função | Pré-condições | Pós-condições / retorno | Memória | Custo |
+|---|---|---|---|---|
+| `int miniplayer_executar(FILE *entrada, FILE *saida, const char *caminho)` | os três argumentos não nulos e `caminho` não vazio | roda o menu até a opção 0 ou o fim da entrada. Retorna 0 se encerrou sem erro; 1 se algum argumento era inválido, faltou memória ao iniciar ou falhou o salvamento ao sair | cria e destrói a própria biblioteca e o próprio player; não fecha `entrada` nem `saida` | O(n) por comando, no pior caso |
+
+- **Ao iniciar:** se `caminho` existe e é válido, é carregado; se existe e é inválido, a sessão começa vazia e o arquivo não é sobrescrito ao sair.
+- **Ao sair:** salva a biblioteca (se permitido), destrói o player e depois a biblioteca.
+- **Entradas inválidas:** opção desconhecida, número malformado ou fora do intervalo, linha com mais de 255 bytes e posição inexistente geram mensagem e voltam ao menu; nada é alterado. Fim da entrada equivale a sair.
+- **Falha de alocação:** cadastrar, selecionar, enfileirar e avançar a fila informam o erro sem alterar o estado (herdam os contratos do `player` e da LSE).
+- **Invariantes:** o player só guarda referências a músicas que estão na biblioteca; o player nunca sobrevive à biblioteca que o criou; a sessão antiga só é descartada depois que a nova está pronta.
+- **Limitações:** o contexto dos percursos é estático (não reentrante, não thread-safe); sem exclusão de músicas.
+- **Testes:** `missoes/M11/test_m11.c`, `tests/test_m11_proprio.c` e regressão M02–M10.

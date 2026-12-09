@@ -338,3 +338,43 @@ Limpeza em falha na carga: a música que não entrou na lista é destruída, o a
 Complexidade, para n músicas com campos de tamanho limitado: salvar O(n) (um percurso de validação e um de escrita); carregar O(n), porque cada `lse_inserir_fim` é O(1) desde a M08. Memória auxiliar O(1) além da lista carregada.
 
 Limites do formato: título e artista de 1 a 79 bytes (bytes, não caracteres: uma letra acentuada em UTF-8 ocupa 2), sem `;`, CR, LF ou NUL; não há escape. Linhas com mais de 255 bytes são rejeitadas. Números com mais de 10 dígitos são rejeitados, mesmo que o excesso seja de zeros à esquerda. IDs repetidos são aceitos.
+
+
+---
+## M11 — Integração e aplicação
+Nenhum TAD novo. `miniplayer` (que já constava como módulo de simulação e integração) passou a ser a aplicação textual e liga todos os demais:
+
+```
+main ──> miniplayer_executar(entrada, saida, caminho)
+             ├── lse + musica        biblioteca (possui as músicas)
+             ├── player              música atual, histórico, avanço e fila (só referências)
+             └── persistencia        salvar / carregar (formato M10)
+player ──> pilha ×2, fila ──> lse
+```
+
+A sessão é só um `struct` local (biblioteca, player, entrada, saída); não é um TAD exposto. Os percursos usam um contexto estático privado, porque `lse_percorrer` só entrega a carga ao callback (mesma solução da M10; não reentrante).
+
+Propriedade de memória:
+| Objeto | Dono | Quem libera |
+|---|---|---|
+| Músicas | biblioteca (a lista) | `lse_destruir(biblioteca, musica_destruir)` |
+| Nós da lista, da pilha e da fila | cada estrutura | a própria estrutura |
+| Referências no player (atual, histórico, avanço, fila) | ninguém (emprestadas) | `player_destruir`, sem tocar nas músicas |
+
+Ordem obrigatória: **destruir o player antes da biblioteca**, para que nenhuma referência aponte para música já liberada. Vale ao sair e ao trocar de biblioteca.
+
+Troca de biblioteca (comando Carregar e carga inicial):
+```
+nova  = biblioteca_carregar(caminho)    falhou? -> mantém tudo
+novo  = player_criar()                  falhou? -> destrói nova, mantém tudo
+player_destruir(antigo); lse_destruir(biblioteca antiga, musica_destruir)
+sessão = (nova, novo)
+```
+
+Escolhas do menu:
+- **Chave:** a busca é por ID e devolve a primeira ocorrência, avisando se há duplicatas. Selecionar e enfileirar usam a **posição** (1..n), que identifica cada música de forma única mesmo com IDs repetidos.
+- **Cadastro:** recusa ID repetido, título ou artista fora de 1 a 79 bytes ou com `;`, e duração negativa. Assim tudo o que a aplicação cadastra é aceito pelo formato M10.
+- **Arquivo inválido ao iniciar:** sessão vazia e **sem sobrescrever** o arquivo ao sair.
+- **Exclusão:** não oferecida; sem ela não surgem referências pendentes (problema em aberto desde a M07).
+
+Complexidade (n músicas, q na fila): cadastrar O(n) (verifica ID repetido) + O(1) para inserir; listar e buscar O(n); selecionar e enfileirar por posição O(n) para achar a música + o custo do player; atual, próxima, anterior e avançar O(1); próximo O(k+1) (M09); salvar e carregar O(n).
