@@ -1,6 +1,5 @@
 #include "persistencia.h"
 #include "musica.h"
-#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,32 +127,45 @@ static int ler_linha(FILE *arquivo, char *linha) {
     return 1;
 }
 
-/* Converte o texto em int: sinal opcional e só dígitos decimais,
- * sem espaços, consumindo o texto inteiro e dentro do intervalo de int. */
+/* Converte o texto em int: sinal opcional e só dígitos decimais, sem espaços,
+ * consumindo o texto inteiro e dentro do intervalo de int. O limite é calculado
+ * e o estouro é testado a cada dígito, sem bibliotecas de limites nem de erro. */
 static int converter_int(const char *texto, int *valor) {
+    int negativo = 0;
     size_t i = 0;
-    if (texto[0] == '+' || texto[0] == '-') {
+    if (texto[0] == '-') {
+        negativo = 1;
+        i = 1;
+    } else if (texto[0] == '+') {
         i = 1;
     }
     if (texto[i] == '\0') {
         return 0;
     }
+    unsigned int maximo = ~0u >> 1;             /* INT_MAX */
+    if (negativo) {
+        maximo++;                               /* módulo de INT_MIN */
+    }
+    unsigned int acumulado = 0;
     size_t digitos = 0;
     for (; texto[i] != '\0'; i++) {
         if (texto[i] < '0' || texto[i] > '9') {
             return 0;
         }
+        unsigned int digito = (unsigned int)(texto[i] - '0');
         digitos++;
+        if (digitos > 10 || acumulado > (maximo - digito) / 10) {
+            return 0;                           /* mais de 10 dígitos ou fora do intervalo */
+        }
+        acumulado = acumulado * 10 + digito;
     }
-    if (digitos > 10) {             
-        return 0;
+    if (!negativo) {
+        *valor = (int)acumulado;
+    } else if (acumulado == 0) {
+        *valor = 0;
+    } else {
+        *valor = -(int)(acumulado - 1) - 1;     /* evita overflow em INT_MIN */
     }
-    char *fim;
-    long numero = strtol(texto, &fim, 10);
-    if (*fim != '\0' || numero < INT_MIN || numero > INT_MAX) {
-        return 0;
-    }
-    *valor = (int)numero;
     return 1;
 }
 
@@ -208,18 +220,16 @@ t_lse *biblioteca_carregar(const char *caminho) {
     char linha[LINHA_MAX];
     int ok = 1;
     int lido = ler_linha(arquivo, linha);
-    while (lido == 1) {
+    while (ok && lido == 1) {
         t_musica *musica = interpretar_linha(linha);
         if (musica == NULL) {
             ok = 0;
-            break;
-        }
-        if (!lse_inserir_fim(lista, musica)) {
-            musica_destruir(musica);   
+        } else if (!lse_inserir_fim(lista, musica)) {
+            musica_destruir(musica);
             ok = 0;
-            break;
+        } else {
+            lido = ler_linha(arquivo, linha);
         }
-        lido = ler_linha(arquivo, linha);
     }
     if (lido == -1 || ferror(arquivo)) {
         ok = 0;

@@ -15,7 +15,7 @@ make test_m02 test_m03 test_m04 test_m05 test_m06 test_m07 test_m08 test_m09 tes
 make test_missoes      # todas as missões (M02–M11)
 make test_m11_san      # teste de integração M11 com ASan/UBSan
 make test_m11_proprio  # teste próprio M11: dirige o menu com comandos simulados (ASan/UBSan)
-make test_proprios     # testes próprios M06–M09 (ASan/UBSan). ATENÇÃO: faltam arquivos em tests/ no repositório; o alvo falha até serem recuperados
+make test_proprios     # testes próprios M06–M11 (ASan/UBSan; inclui falha de malloc, invariantes do fim, persistência e o menu)
 make test              # testes do kit (musica, lse, pilha, fila)
 ```
 
@@ -29,6 +29,7 @@ Campos: `id;titulo;artista;duracao`. Título e artista têm de 1 a 79 bytes, sem
 
 Demonstração (duas execuções):
 ```bash
+make build/demo_m10
 ./build/demo_m10 salvar biblioteca.txt
 ./build/demo_m10 carregar biblioteca.txt
 ```

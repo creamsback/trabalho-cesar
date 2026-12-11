@@ -1,6 +1,4 @@
 #include "miniplayer.h"
-#include <errno.h>
-#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "lse.h"
@@ -117,24 +115,44 @@ static int ler_linha(FILE *in, char *buf) {
     return 1;
 }
 
-/* inteiro decimal com sinal opcional, sem espaços, dentro do intervalo de int */
-static int converter_int(const char *s, int *valor) {
-    size_t i = (s[0] == '-' || s[0] == '+') ? 1 : 0;
-    if (s[i] == '\0') {
+/* inteiro decimal com sinal opcional, só dígitos, dentro do intervalo de int
+ * (mesma regra do formato M10; sem bibliotecas de limites nem de erro) */
+static int converter_int(const char *texto, int *valor) {
+    int negativo = 0;
+    size_t i = 0;
+    if (texto[0] == '-') {
+        negativo = 1;
+        i = 1;
+    } else if (texto[0] == '+') {
+        i = 1;
+    }
+    if (texto[i] == '\0') {
         return 0;
     }
-    for (size_t j = i; s[j] != '\0'; j++) {
-        if (s[j] < '0' || s[j] > '9') {
+    unsigned int maximo = ~0u >> 1;             /* INT_MAX */
+    if (negativo) {
+        maximo++;                               /* módulo de INT_MIN */
+    }
+    unsigned int acumulado = 0;
+    size_t digitos = 0;
+    for (; texto[i] != '\0'; i++) {
+        if (texto[i] < '0' || texto[i] > '9') {
             return 0;
         }
+        unsigned int digito = (unsigned int)(texto[i] - '0');
+        digitos++;
+        if (digitos > 10 || acumulado > (maximo - digito) / 10) {
+            return 0;                           /* mais de 10 dígitos ou fora do intervalo */
+        }
+        acumulado = acumulado * 10 + digito;
     }
-    errno = 0;
-    char *fim;
-    long v = strtol(s, &fim, 10);
-    if (errno != 0 || *fim != '\0' || v < INT_MIN || v > INT_MAX) {
-        return 0;
+    if (!negativo) {
+        *valor = (int)acumulado;
+    } else if (acumulado == 0) {
+        *valor = 0;
+    } else {
+        *valor = -(int)(acumulado - 1) - 1;     /* evita overflow em INT_MIN */
     }
-    *valor = (int)v;
     return 1;
 }
 
@@ -424,28 +442,36 @@ int miniplayer_executar(FILE *entrada, FILE *saida, const char *caminho) {
         int r = ler_linha(entrada, buf);
         if (r == 0) {
             fputs("\n(fim da entrada)\n", saida);
-            break;
-        }
-        if (r < 0 || !converter_int(buf, &opcao)) {
+            opcao = 0;
+        } else if (r < 0 || !converter_int(buf, &opcao)) {
             fputs("Opção inválida.\n", saida);
             opcao = -1;
-            continue;
-        }
-        switch (opcao) {
-        case 0: break;
-        case 1: cmd_cadastrar(&s); break;
-        case 2: cmd_listar(&s); break;
-        case 3: cmd_buscar(&s); break;
-        case 4: cmd_selecionar(&s); break;
-        case 5: mostrar_musica(&s, "Atual", player_atual(s.player)); break;
-        case 6: cmd_enfileirar(&s); break;
-        case 7: mostrar_musica(&s, "Próxima da fila", player_proxima(s.player)); break;
-        case 8: cmd_proximo(&s); break;
-        case 9: cmd_anterior(&s); break;
-        case 10: cmd_avancar(&s); break;
-        case 11: cmd_salvar(&s, caminho); break;
-        case 12: cmd_carregar(&s, caminho); break;
-        default: fputs("Opção inválida.\n", saida); break;
+        } else if (opcao == 1) {
+            cmd_cadastrar(&s);
+        } else if (opcao == 2) {
+            cmd_listar(&s);
+        } else if (opcao == 3) {
+            cmd_buscar(&s);
+        } else if (opcao == 4) {
+            cmd_selecionar(&s);
+        } else if (opcao == 5) {
+            mostrar_musica(&s, "Atual", player_atual(s.player));
+        } else if (opcao == 6) {
+            cmd_enfileirar(&s);
+        } else if (opcao == 7) {
+            mostrar_musica(&s, "Próxima da fila", player_proxima(s.player));
+        } else if (opcao == 8) {
+            cmd_proximo(&s);
+        } else if (opcao == 9) {
+            cmd_anterior(&s);
+        } else if (opcao == 10) {
+            cmd_avancar(&s);
+        } else if (opcao == 11) {
+            cmd_salvar(&s, caminho);
+        } else if (opcao == 12) {
+            cmd_carregar(&s, caminho);
+        } else if (opcao != 0) {
+            fputs("Opção inválida.\n", saida);
         }
     }
 

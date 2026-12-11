@@ -1,7 +1,6 @@
 /* Teste próprio da M10: limites do formato, falha de memória e de escrita.
  * Compilar com -Wl,--wrap=malloc (GNU ld, Linux). */
 #include <assert.h>
-#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include "lse.h"
@@ -38,14 +37,34 @@ int main(void) {
     char texto[80];
     memset(texto, 'a', 79);
     texto[79] = '\0';
-    t_lse *l = uma_musica(INT_MIN, texto, texto, INT_MAX);
+    const int maximo = (int)(~0u >> 1);       /* maior int, calculado */
+    const int minimo = -maximo - 1;
+    t_lse *l = uma_musica(minimo, texto, texto, maximo);
     assert(biblioteca_salvar(l, ARQ) == 1);
     t_lse *r = biblioteca_carregar(ARQ);
     assert(r && lse_tamanho(r) == 1);
     t_musica *m = lse_primeiro(r);
-    assert(m->id == INT_MIN && m->duracao == INT_MAX);
+    assert(m->id == minimo && m->duracao == maximo);
     assert(strcmp(m->titulo, texto) == 0 && strcmp(m->artista, texto) == 0);
     lse_destruir(r, musica_destruir);
+
+    /* fronteiras do intervalo de int escritas à mão no arquivo */
+    escrever("2147483647;A;B;2147483647\n-2147483648;C;D;0\n+7;E;F;-0\n");
+    r = biblioteca_carregar(ARQ);
+    assert(r && lse_tamanho(r) == 3);
+    m = lse_primeiro(r);
+    assert(m->id == maximo && m->duracao == maximo);
+    lse_destruir(r, musica_destruir);
+    escrever("2147483648;A;B;1\n");
+    assert(biblioteca_carregar(ARQ) == NULL);
+    escrever("-2147483649;A;B;1\n");
+    assert(biblioteca_carregar(ARQ) == NULL);
+    escrever("1;A;B;99999999999\n");
+    assert(biblioteca_carregar(ARQ) == NULL);
+    escrever("1;A;B;00000000001\n");          /* 11 dígitos: rejeitado, como documentado */
+    assert(biblioteca_carregar(ARQ) == NULL);
+    escrever("1;A;B;-\n");
+    assert(biblioteca_carregar(ARQ) == NULL);
 
     /* caminho vazio e arquivo com 80 bytes no título */
     assert(biblioteca_salvar(l, "") == 0);

@@ -203,7 +203,7 @@ Verificação por mutação (cada mutação aplicada em uma cópia de `persisten
 
 
 ## M11 — Integração e testes finais
-Ambiente: Ubuntu 24.04, gcc 13.3.0, `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude`. Commit: fcd04b1 (preencher depois do commit).
+Ambiente: Ubuntu 24.04, gcc 13.3.0, `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude`. Commit: ______ (preencher depois do commit).
 
 | Caso/comando | Esperado | Obtido | Status | Evidência |
 |---|---|---|---|---|
@@ -253,8 +253,11 @@ Verificação por mutação (cada alteração aplicada em uma cópia de `minipla
 - Ao tratar `/dev/full` como arquivo da sessão, a aplicação o via como inválido: o teste de erro de gravação passou a usar um diretório inexistente.
 - Não foram encontrados defeitos nos módulos M01–M10 durante a integração; nenhum teste anterior foi alterado.
 
+### Revisão de estilo (11/12)
+Removidos `<limits.h>`, `<errno.h>`, `strtol`, `switch` e `break` de `src/` e `tests/`. `test_persistencia_proprio` ganhou as fronteiras do intervalo de `int` escritas à mão no arquivo (`2147483647`, `-2147483648`, `+7`, `-0` aceitos; `2147483648`, `-2147483649`, 11 dígitos e `-` sozinho rejeitados). Resultado: `make test_missoes`, `make test_m11_san` e `make test_proprios` continuam passando.
+
 ### Limitações e pendências
-- `make test_proprios` **falha**: faltam no repositório `tests/test_pilha_intercalacao.c`, `tests/test_player_proprio.c`, `tests/test_player_falhas.c` e `tests/test_lse_fim.c`. Os resultados T29–T31, T35–T43, T50–T51 e T61–T66 não puderam ser reexecutados nesta missão.
+- Os arquivos `tests/test_pilha_intercalacao.c`, `tests/test_player_proprio.c`, `tests/test_player_falhas.c` e `tests/test_lse_fim.c` não estavam no repositório. Em 10/12 eles foram **reescritos** a partir das descrições deste relatório (T29–T31, T35–T43, T50–T51 e T61–T66) e podem diferir dos originais. Com eles, `make test_proprios` passa (também os próprios da M10 e da M11), e seis defeitos plantados em `player.c` e `lse.c` foram detectados. Os resultados "ok" antigos dessas linhas vêm dos originais, que não foram reexecutados. As regras do Makefile do `player` estavam sem `fila.c` desde a M09 e foram corrigidas.
 - Os testes da M10 e da M11 foram executados em Linux (nuvem); o teste de falha de alocação da M10 e o de erro de gravação usam recursos do Linux (`--wrap=malloc`, `fmemopen`, `/dev/full`).
 - Sem exclusão de músicas. O menu não testa falha de alocação (o `player` já tem testes próprios para isso).
 - Contexto estático nos percursos: não reentrante.
